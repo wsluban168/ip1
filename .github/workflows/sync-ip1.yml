@@ -1,0 +1,29 @@
+name: sync-ip1
+on:
+  schedule:
+    - cron: "20 */6 * * *"
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch ip.txt from sandbox
+        run: |
+          curl -fsS -m 60 "http://sg-sgp05.altare.global:30781/ip.txt" -o ip1.txt.new
+          test -s ip1.txt.new
+          grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+' ip1.txt.new
+          mv ip1.txt.new ip1.txt
+      - name: Commit if changed
+        run: |
+          git config user.name "github-actions"
+          git config user.email "github-actions@github.com"
+          git add ip1.txt
+          if git diff --cached --quiet -- ip1.txt; then
+            echo "no change"
+            exit 0
+          fi
+          git commit -m "sync ip1.txt $(date -u +%F_%H:%M)"
+          git push
